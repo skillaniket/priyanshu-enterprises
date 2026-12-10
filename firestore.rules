@@ -1,0 +1,362 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackingId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 24 && id.matches('^[A-Z0-9]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'pccafe.ald@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap)
+    function isValidAdminUser(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdBy', 'createdAt'])
+        && data.uid == docId
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['owner', 'staff']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidServiceRequest(data, docId) {
+      return data.keys().hasAll([
+          'id', 'referenceNumber', 'serviceId', 'title', 'applicantName',
+          'mobile', 'summary', 'whatsappMessage', 'documents', 'status',
+          'adminNotes', 'ackNumber', 'ownerId', 'ownerEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'referenceNumber', 'serviceId', 'title', 'applicantName',
+          'mobile', 'summary', 'whatsappMessage', 'documents', 'formEntries', 'status',
+          'adminNotes', 'ackNumber', 'ownerId', 'ownerEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.referenceNumber is string && data.referenceNumber.size() >= 4 && data.referenceNumber.size() <= 40
+        && data.referenceNumber.matches('^PE-[A-Z0-9\\-]+$')
+        && data.serviceId in ['new-pan', 'pan-correction', 'instant-epan', 'pan-aadhaar-link', 'itr', 'gst', 'aadhaar-udyam', 'food-license']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 120
+        && data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20
+        && data.summary is string && data.summary.size() <= 600
+        && data.whatsappMessage is string && data.whatsappMessage.size() <= 2000
+        && data.documents is list && data.documents.size() <= 10
+        && (data.documents.size() == 0 || data.documents[0] is map)
+        && (!('formEntries' in data) || (data.formEntries is list && data.formEntries.size() <= 45 && (data.formEntries.size() == 0 || data.formEntries[0] is map)))
+        && data.status in ['Submitted', 'Under Review', 'Processing', 'Ready', 'Completed']
+        && data.adminNotes is string && data.adminNotes.size() <= 600
+        && data.ackNumber is string && data.ackNumber.size() <= 64
+        && isValidId(data.ownerId)
+        && data.ownerEmail is string && data.ownerEmail.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceAttachment(data, docId, parentRequestId) {
+      return data.keys().hasAll([
+          'id', 'requestId', 'slotLabel', 'fileName', 'fileType',
+          'fileSize', 'dataUrl', 'ownerId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'requestId', 'slotLabel', 'fileName', 'fileType',
+          'fileSize', 'dataUrl', 'ownerId', 'groupId', 'partIndex', 'totalParts', 'createdAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.requestId == parentRequestId
+        && isValidId(data.requestId)
+        && data.slotLabel is string && data.slotLabel.size() >= 1 && data.slotLabel.size() <= 120
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.fileType is string && data.fileType.size() >= 1 && data.fileType.size() <= 80
+        && data.fileSize is number && data.fileSize >= 1 && data.fileSize <= 5000000
+        && data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 850000
+        && (!('groupId' in data) || isValidId(data.groupId))
+        && (!('partIndex' in data) || (data.partIndex is number && data.partIndex >= 0 && data.partIndex <= 8))
+        && (!('totalParts' in data) || (data.totalParts is number && data.totalParts >= 1 && data.totalParts <= 8))
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCourierShipment(data, docId) {
+      return data.keys().hasAll([
+          'trackingId', 'carrier', 'serviceName', 'senderName', 'senderMobile',
+          'receiverName', 'receiverMobile', 'originCity', 'destinationCity',
+          'destinationPin', 'weightGrams', 'totalAmount', 'parcelContents',
+          'bookedDate', 'expectedDelivery', 'currentStatus', 'milestones',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackingId', 'carrier', 'serviceName', 'senderName', 'senderMobile',
+          'receiverName', 'receiverMobile', 'originCity', 'destinationCity',
+          'destinationPin', 'weightGrams', 'totalAmount', 'parcelContents',
+          'bookedDate', 'expectedDelivery', 'currentStatus', 'milestones',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.trackingId == docId
+        && isValidTrackingId(data.trackingId)
+        && data.carrier is string && data.carrier.size() >= 1 && data.carrier.size() <= 80
+        && data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 80
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderMobile is string && data.senderMobile.size() >= 6 && data.senderMobile.size() <= 20
+        && data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 120
+        && data.receiverMobile is string && data.receiverMobile.size() >= 6 && data.receiverMobile.size() <= 20
+        && data.originCity is string && data.originCity.size() >= 1 && data.originCity.size() <= 120
+        && data.destinationCity is string && data.destinationCity.size() >= 1 && data.destinationCity.size() <= 120
+        && data.destinationPin is string && data.destinationPin.size() == 6 && data.destinationPin.matches('^[0-9]{6}$')
+        && data.weightGrams is number && data.weightGrams >= 1 && data.weightGrams <= 50000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 500000
+        && data.parcelContents is string && data.parcelContents.size() >= 1 && data.parcelContents.size() <= 200
+        && data.bookedDate is string && data.bookedDate.size() >= 1 && data.bookedDate.size() <= 40
+        && data.expectedDelivery is string && data.expectedDelivery.size() >= 1 && data.expectedDelivery.size() <= 40
+        && data.currentStatus in ['Booked', 'Dispatched', 'In Transit', 'Out for Delivery', 'Delivered']
+        && data.milestones is list && data.milestones.size() >= 1 && data.milestones.size() <= 15
+        && data.milestones[0] is map
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicTracking(data, docId) {
+      return data.keys().hasAll([
+          'trackingId', 'carrier', 'serviceName', 'originCity', 'destinationCity',
+          'destinationPin', 'weightGrams', 'bookedDate', 'expectedDelivery',
+          'currentStatus', 'milestones', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackingId', 'carrier', 'serviceName', 'originCity', 'destinationCity',
+          'destinationPin', 'weightGrams', 'bookedDate', 'expectedDelivery',
+          'currentStatus', 'milestones', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.trackingId == docId
+        && isValidTrackingId(data.trackingId)
+        && data.carrier is string && data.carrier.size() >= 1 && data.carrier.size() <= 80
+        && data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 80
+        && data.originCity is string && data.originCity.size() >= 1 && data.originCity.size() <= 120
+        && data.destinationCity is string && data.destinationCity.size() >= 1 && data.destinationCity.size() <= 120
+        && data.destinationPin is string && data.destinationPin.size() == 6 && data.destinationPin.matches('^[0-9]{6}$')
+        && data.weightGrams is number && data.weightGrams >= 1 && data.weightGrams <= 50000
+        && data.bookedDate is string && data.bookedDate.size() >= 1 && data.bookedDate.size() <= 40
+        && data.expectedDelivery is string && data.expectedDelivery.size() >= 1 && data.expectedDelivery.size() <= 40
+        && data.currentStatus in ['Booked', 'Dispatched', 'In Transit', 'Out for Delivery', 'Delivered']
+        && data.milestones is list && data.milestones.size() >= 1 && data.milestones.size() <= 15
+        && data.milestones[0] is map
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactInquiry(data, docId) {
+      return data.keys().hasAll([
+          'id', 'name', 'mobile', 'topic', 'message',
+          'status', 'adminReplyNote', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'mobile', 'topic', 'message',
+          'status', 'adminReplyNote', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.id == docId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1500
+        && data.status in ['New', 'Replied', 'Resolved']
+        && data.adminReplyNote is string && data.adminReplyNote.size() <= 600
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRateSettings(data, docId) {
+      return data.keys().hasAll([
+          'id', 'courierRates', 'serviceFees', 'updatedBy', 'updatedByEmail', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'courierRates', 'serviceFees', 'updatedBy', 'updatedByEmail', 'updatedAt'
+        ])
+        && data.id == docId
+        && docId == 'rates'
+        && data.courierRates is list && data.courierRates.size() >= 1 && data.courierRates.size() <= 10
+        && data.courierRates[0] is map
+        && data.serviceFees is list && data.serviceFees.size() >= 1 && data.serviceFees.size() <= 12
+        && data.serviceFees[0] is map
+        && isValidId(data.updatedBy)
+        && data.updatedByEmail is string && data.updatedByEmail.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules (Auth -> Static Schema -> Relational Role/Admin Checks)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(adminId)
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(adminId)
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().uid == existing().uid
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(adminId) && adminId != request.auth.uid && isAdmin();
+    }
+
+    match /serviceRequests/{requestId} {
+      allow get: if isVerifiedUser() && isValidId(requestId) && (resource == null || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(requestId)
+        && isValidServiceRequest(incoming(), requestId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ((incoming().status == 'Submitted' && incoming().adminNotes == '' && incoming().ackNumber == '') || isAdmin());
+      allow update: if isVerifiedUser() && isValidId(requestId)
+        && isValidServiceRequest(incoming(), requestId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'ackNumber', 'documents', 'formEntries', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(requestId) && isAdmin();
+
+      match /attachments/{attachmentId} {
+        allow get: if isVerifiedUser() && isValidId(requestId) && isValidId(attachmentId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/serviceRequests/$(requestId)).data.ownerId == request.auth.uid
+        );
+        allow list: if isVerifiedUser() && isValidId(requestId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/serviceRequests/$(requestId)).data.ownerId == request.auth.uid
+        );
+        allow create: if isVerifiedUser() && isValidId(requestId) && isValidId(attachmentId)
+          && isValidServiceAttachment(incoming(), attachmentId, requestId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/serviceRequests/$(requestId))
+          && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/serviceRequests/$(requestId)).data.ownerId == request.auth.uid
+          );
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(requestId) && isValidId(attachmentId)
+          && (isAdmin() || existing().ownerId == request.auth.uid);
+      }
+    }
+
+    match /courierShipments/{trackingId} {
+      allow get: if isVerifiedUser() && isValidTrackingId(trackingId) && (resource == null || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidTrackingId(trackingId)
+        && isValidCourierShipment(incoming(), trackingId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().currentStatus == 'Booked' || isAdmin());
+      allow update: if isVerifiedUser() && isValidTrackingId(trackingId)
+        && isValidCourierShipment(incoming(), trackingId)
+        && incoming().trackingId == existing().trackingId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currentStatus', 'milestones', 'expectedDelivery', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidTrackingId(trackingId) && isAdmin();
+    }
+
+    match /publicTracking/{trackingId} {
+      allow get: if isValidTrackingId(trackingId);
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidTrackingId(trackingId)
+        && isValidPublicTracking(incoming(), trackingId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().currentStatus == 'Booked' || isAdmin())
+        && existsAfter(/databases/$(database)/documents/courierShipments/$(trackingId));
+      allow update: if isVerifiedUser() && isValidTrackingId(trackingId)
+        && isValidPublicTracking(incoming(), trackingId)
+        && incoming().trackingId == existing().trackingId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currentStatus', 'milestones', 'expectedDelivery', 'updatedAt'])
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/courierShipments/$(trackingId));
+      allow delete: if isVerifiedUser() && isValidTrackingId(trackingId) && isAdmin();
+    }
+
+    match /contactInquiries/{inquiryId} {
+      allow get: if isVerifiedUser() && isValidId(inquiryId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(inquiryId)
+        && isValidContactInquiry(incoming(), inquiryId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ((incoming().status == 'New' && incoming().adminReplyNote == '') || isAdmin());
+      allow update: if isVerifiedUser() && isValidId(inquiryId)
+        && isValidContactInquiry(incoming(), inquiryId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReplyNote', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(inquiryId) && isAdmin();
+    }
+
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'rates';
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(settingId) && settingId == 'rates'
+        && isValidRateSettings(incoming(), settingId)
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser() && isValidId(settingId) && settingId == 'rates'
+        && isValidRateSettings(incoming(), settingId)
+        && incoming().id == existing().id
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['courierRates', 'serviceFees', 'updatedBy', 'updatedByEmail', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(settingId) && isAdmin();
+    }
+  }
+}

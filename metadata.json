@@ -1,0 +1,8 @@
+{
+  "name": "Priyanshu Enterprises — Online Services & Courier Solutions",
+  "description": "Digital citizen service center and courier dispatch portal for Priyanshu Enterprises: New PAN Card (Form 93), PAN Correction (CR-01), Instant e-PAN, PAN-Aadhaar Link, ITR, GST, India Post & Express Courier Tracking, Rate Calculator, and WhatsApp Desk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

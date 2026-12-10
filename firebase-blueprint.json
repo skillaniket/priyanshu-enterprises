@@ -1,0 +1,529 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Priyanshu Enterprises desk administrator record",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the staff member"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified email address of the admin"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the staff member"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "staff"],
+          "maxLength": 20,
+          "description": "Administrative permission tier"
+        },
+        "createdBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the admin who granted access"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdBy", "createdAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Customer online service application (PAN Form 93, CR-01, e-PAN, Aadhaar Link, ITR, GST, Aadhaar Udyam, Food License)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "referenceNumber": {
+          "type": "string",
+          "pattern": "^PE-[A-Z0-9\\-]+$",
+          "maxLength": 40
+        },
+        "serviceId": {
+          "type": "string",
+          "enum": ["new-pan", "pan-correction", "instant-epan", "pan-aadhaar-link", "itr", "gst", "aadhaar-udyam", "food-license"],
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "applicantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "whatsappMessage": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "documents": {
+          "type": "array",
+          "description": "Uploaded document slot metadata (max 10 files)"
+        },
+        "formEntries": {
+          "type": "array",
+          "description": "Structured key-value pairs of filled application form fields (max 45)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Under Review", "Processing", "Ready", "Completed"],
+          "maxLength": 30
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ackNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "referenceNumber",
+        "serviceId",
+        "title",
+        "applicantName",
+        "mobile",
+        "summary",
+        "whatsappMessage",
+        "documents",
+        "status",
+        "adminNotes",
+        "ackNumber",
+        "ownerId",
+        "ownerEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceAttachment": {
+      "title": "ServiceAttachment",
+      "description": "Uploaded PDF or compressed scan document stored in /serviceRequests/{requestId}/attachments/{attachmentId}",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "slotLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fileType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "fileSize": {
+          "type": "number"
+        },
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 850000
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "partIndex": {
+          "type": "number"
+        },
+        "totalParts": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "requestId",
+        "slotLabel",
+        "fileName",
+        "fileType",
+        "fileSize",
+        "dataUrl",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "CourierShipmentRecord": {
+      "title": "CourierShipmentRecord",
+      "description": "Full courier booking record including sender and receiver PII",
+      "type": "object",
+      "properties": {
+        "trackingId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6,24}$",
+          "maxLength": 24
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "serviceName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "senderMobile": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "receiverName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "receiverMobile": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "originCity": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "destinationCity": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "destinationPin": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "maxLength": 6
+        },
+        "weightGrams": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "parcelContents": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "bookedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "expectedDelivery": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currentStatus": {
+          "type": "string",
+          "enum": ["Booked", "Dispatched", "In Transit", "Out for Delivery", "Delivered"],
+          "maxLength": 30
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Tracking milestone timeline entries (max 15)"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "trackingId",
+        "carrier",
+        "serviceName",
+        "senderName",
+        "senderMobile",
+        "receiverName",
+        "receiverMobile",
+        "originCity",
+        "destinationCity",
+        "destinationPin",
+        "weightGrams",
+        "totalAmount",
+        "parcelContents",
+        "bookedDate",
+        "expectedDelivery",
+        "currentStatus",
+        "milestones",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicTrackingRecord": {
+      "title": "PublicTrackingRecord",
+      "description": "Zero-PII parcel tracking status document for single-ID tracking lookup",
+      "type": "object",
+      "properties": {
+        "trackingId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6,24}$",
+          "maxLength": 24
+        },
+        "carrier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "serviceName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "originCity": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "destinationCity": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "destinationPin": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$",
+          "maxLength": 6
+        },
+        "weightGrams": {
+          "type": "number"
+        },
+        "bookedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "expectedDelivery": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currentStatus": {
+          "type": "string",
+          "enum": ["Booked", "Dispatched", "In Transit", "Out for Delivery", "Delivered"],
+          "maxLength": 30
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Tracking milestone timeline entries (max 15)"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "trackingId",
+        "carrier",
+        "serviceName",
+        "originCity",
+        "destinationCity",
+        "destinationPin",
+        "weightGrams",
+        "bookedDate",
+        "expectedDelivery",
+        "currentStatus",
+        "milestones",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Customer inquiry submitted from the Contact page",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Replied", "Resolved"],
+          "maxLength": 20
+        },
+        "adminReplyNote": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mobile",
+        "topic",
+        "message",
+        "status",
+        "adminReplyNote",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RateSettings": {
+      "title": "RateSettings",
+      "description": "Zero-PII configurable courier slab rates and online service fee strings managed by Admin",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^rates$",
+          "maxLength": 20
+        },
+        "courierRates": {
+          "type": "array",
+          "description": "Bounded list of courier rate matrix rows (max 10)"
+        },
+        "serviceFees": {
+          "type": "array",
+          "description": "Bounded list of online service fee and processing time overrides (max 12)"
+        },
+        "updatedBy": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "courierRates", "serviceFees", "updatedBy", "updatedByEmail", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Staff administrator documents keyed by Firebase Auth UID"
+    },
+    "/serviceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Online service applications submitted by authenticated users or logged by admins"
+    },
+    "/serviceRequests/{requestId}/attachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/ServiceAttachment" },
+      "description": "Uploaded PDF or compressed document files belonging to a service request"
+    },
+    "/courierShipments/{trackingId}": {
+      "schema": { "$ref": "#/entities/CourierShipmentRecord" },
+      "description": "Private courier booking records containing sender and receiver PII"
+    },
+    "/publicTracking/{trackingId}": {
+      "schema": { "$ref": "#/entities/PublicTrackingRecord" },
+      "description": "Non-PII public parcel status and milestone lookup keyed by trackingId"
+    },
+    "/contactInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/ContactInquiry" },
+      "description": "Customer inquiries for Priyanshu Enterprises desk review"
+    },
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/RateSettings" },
+      "description": "Publicly readable, admin-editable courier rates and service fee configuration (keyed by 'rates')"
+    }
+  }
+}
